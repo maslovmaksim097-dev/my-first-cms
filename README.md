@@ -1,5 +1,15 @@
 # MY FIRST CMS
 
+task 4 
+ALTER TABLE articles ADD active TINYINT NOT NULL DEFAULT '1' 
+
+task 5
+CREATE TABLE users  (
+   login VARCHAR(25) NOT NULL , 
+   password VARCHAR(25) NOT NULL, 
+   active TINYINT NOT NULL DEFAULT '0', 
+   PRIMARY KEY (login))
+
 *Учебный проект "Простая CMS на базе PHP и MySQL" Подробные пояснения, пошаговая инструкция по написанию данной CMS, а также рекомендации для дальнейшей работы можно найти на сайте It For Free: http://fkn.ktu10.com/?q=node/9428*
 
 ## Как развернуть:

@@ -352,3 +352,8 @@ ul.ajax-load li {
     font-size: 12px;
 }
         
+ #checkboxActivity {
+    width: 25px;             
+	  height: 25px;
+    cursor: pointer;
+}

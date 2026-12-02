@@ -38,12 +38,24 @@ switch ($action) {
     case 'deleteCategory':
         deleteCategory();
         break;
+    case 'listUsers':
+        listUsers();
+        break;
+    case 'newUser':
+        newUser();
+        break;
+    case 'editUser':
+        editUser();
+        break;
+    case 'deleteUser':
+        deleteUser();
+        break;
     default:
         listArticles();
 }
 
 /**
- * Авторизация пользователя (админа) -- установка значения в сессию
+ * Авторизация пользователя -- установка значения в сессию
  */
 function login()
 {
@@ -60,8 +72,16 @@ function login()
             // Вход прошел успешно: создаем сессию и перенаправляем на страницу администратора
             $_SESSION['username'] = CmsConfig::$admin_username;
             header("Location: admin.php");
+        } elseif ($active = testMatches($_POST)) {
+            if ($active == 'active') {
+                $_SESSION['username'] = $_POST['username'];
+                header("Location: admin.php");
+            } else { 
+                $results['errorMessage'] = "Ваша учетная запись не активна "
+                  . "обратитесь к администратору.";
+                require(CmsConfig::$template_path . "/admin/loginForm.php");
+            }
         } else {
-
             // Ошибка входа: выводим сообщение об ошибке для пользователя
             $results['errorMessage'] = "Неправильный пароль, попробуйте ещё раз.";
             require(CmsConfig::$template_path . "/admin/loginForm.php");
@@ -305,4 +325,115 @@ function deleteCategory()
 
     $category->delete();
     header("Location: admin.php?action=listCategories&status=categoryDeleted");
+}
+
+/*
+ * Работа с пользователями
+ */
+  
+/** 
+* Список всех пользователей
+*/ 
+function listUsers()
+{
+    $results = array();
+    $data = User::getList();
+    $results['users'] = $data['results'];
+    $results['totalRows'] = $data['totalRows'];
+    $results['pageTitle'] = "Users";
+
+    if (isset($_GET['error'])) {
+        if ($_GET['error'] == "userNotFound") 
+                            $results['errorMessage'] = "Error: User not found.";
+        }
+
+    if (isset($_GET['status'])) {
+        if ($_GET['status'] == "changesSaved") 
+                    $results['statusMessage'] = "Your changes have been saved.";
+        if ($_GET['status'] == "userDeleted") 
+                                    $results['statusMessage'] = "User deleted.";
+    }
+
+    require(CmsConfig::$template_path . "/admin/listUsers.php");  
+}
+
+/** 
+* Функция создания нового пользователя
+*/
+function newUser()
+{
+    $results = array();
+    $results['pageTitle'] = "New User";
+    $results['formAction'] = "newUser";
+
+    if (isset($_POST['saveChanges'])) {
+        
+        $user = new User($_POST);
+                 
+        //если логин существует - пишем об этом, если нет - сохраняем
+        if ($user->insert($_POST)) {
+            header("Location: admin.php?action=newUser&error=loginExists");
+        } else {
+            header("Location: admin.php?action=listUsers&status=changesSaved");
+        }
+    } elseif (isset($_POST['cancel'])) {
+        header("Location: admin.php?action=listUsers");
+    } else {
+        if (isset($_GET['error'])) {
+            if ($_GET['error'] == 'loginExists') {
+                $results['errorMessage'] = 'Логин занят';
+            }
+        }
+        $results['user'] = new User;
+        require(CmsConfig::$template_path . "/admin/editUser.php");
+    }
+}
+
+/** 
+* Функция изменения свойств пользователя
+*/
+function editUser()
+{
+    $results = array();
+    $results['pageTitle'] = "Edit User";
+    $results['formAction'] = "editUser";
+
+    if (isset( $_POST['saveChanges'])) {
+
+        $user = new User($_POST);
+        
+// если пользователь меняет логин на занятый выводим форму вновь, если логин 
+// не занят - сохраняем
+        if ($user->update($_POST)) {
+           header("Location: admin.php?action=editUser&error=loginExists&"
+                   . "userLogin=" . $_POST['userLogin']); 
+        } else {
+           header("Location: admin.php?action=listUsers&status=changesSaved");
+        }
+    } elseif (isset($_POST['cancel'])) {
+
+        header("Location: admin.php?action=listUsers");
+    } else {
+        if (isset($_GET['error'])) {
+            if ($_GET['error'] == 'loginExists') {
+                $results['errorMessage'] = 'Логин занят';
+            }
+        }
+        $results['user'] = User::getByLogin($_GET['userLogin']);
+        require(CmsConfig::$template_path . "/admin/editUser.php");
+    }
+}
+
+/** 
+* Функция удаления пользователя
+*/
+function deleteUser()
+{
+    if (!$user = User::getByLogin($_GET['userLogin'])) {
+        header("Location: admin.php?action=listUsers&error=userNotFound");
+        return;
+    }
+
+    $user->delete();
+    header("Location: admin.php?action=listUsers&status=userDeleted"); 
 }

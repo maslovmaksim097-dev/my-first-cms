@@ -39,6 +39,9 @@ class Article
     */
     public $content = null;
 
+    /**
+    * @var int 
+    */
     public $activeArticle = null;
 
     /**

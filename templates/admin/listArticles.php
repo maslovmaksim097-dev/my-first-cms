@@ -44,17 +44,6 @@
                 echo "Без категории";
                 }?>
               </td>
-
-               <td>
-                  <?php
-                    if($article->activeArticle) {
-                        echo 'Active';
-                    } else {
-                        echo 'Not active';
-                    }
-                  ?>
-              </td>
-
             </tr>
 
     <?php } ?>

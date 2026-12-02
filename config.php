@@ -32,6 +32,9 @@ try {
     // Подключаем Классы моделей (классы, отвечающие за работу с сущностями базы данных)
     require(CmsConfig::$class_path . "/Article.php");
     require(CmsConfig::$class_path . "/Category.php");
+    require(CmsConfig::$class_path . "/User.php");
+    // подключаем новые функции - проверки паролей и отладки
+    require("functions.php");
 
 } catch (Exception $ex) {
     echo "При загрузке конфигураций возникла проблема!<br><br>";
