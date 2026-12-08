@@ -23,6 +23,9 @@ function initApplication()
         case 'viewArticle':
             viewArticle();
             break;
+        case 'subcategoryArchive':
+            subcategoryArchive();
+        break;
         default:
             homepage();
     }
@@ -54,6 +57,47 @@ function archive()
     require(CmsConfig::$template_path . "/archive.php");
 }
 
+function subcategoryArchive()
+{
+    $results = array();
+
+    $subcategoryId = isset($_GET['subcategoryId'])
+        ? (int)$_GET['subcategoryId']
+        : 0;
+
+    $results['subcategory'] = Subcategory::getById($subcategoryId);
+
+    if (!$results['subcategory']) {
+        throw new Exception("Подкатегория не найдена");
+    }
+
+    $results['category'] = Category::getById(
+        $results['subcategory']->categoryId
+    );
+
+    $data = Article::getList(
+        100000,
+        $results['subcategory']->categoryId,
+        "publicationDate DESC",
+        $subcategoryId
+    );
+
+    $results['articles'] = $data['results'];
+    $results['totalRows'] = $data['totalRows'];
+
+    $data = Category::getList();
+    $results['categories'] = array();
+
+    foreach ($data['results'] as $category) {
+        $results['categories'][$category->id] = $category;
+    }
+
+    $results['pageHeading'] = $results['subcategory']->name;
+    $results['pageTitle'] = $results['pageHeading'] . " | Widget News";
+
+    require(CmsConfig::$template_path . "/archive.php");
+}
+
 /**
  * Загрузка страницы с конкретной статьёй
  *
@@ -75,6 +119,7 @@ function viewArticle()
     }
 
     $results['category'] = Category::getById($results['article']->categoryId);
+    $results['subcategory'] = Subcategory::getById($results['article']->subcategoryId);
     $results['pageTitle'] = $results['article']->title . " | Простая CMS";
 
     require(CmsConfig::$template_path . "/viewArticle.php");

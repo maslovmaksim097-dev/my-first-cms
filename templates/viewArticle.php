@@ -12,6 +12,12 @@
             <?php echo htmlspecialchars($results['category']->name) ?>
         </a>
     <?php } ?>
+    <?php if ($results['subcategory']) { ?>
+        /
+        <a href="./?action=subcategoryArchive&amp;subcategoryId=<?php echo $results['subcategory']->id ?>">
+            <?php echo htmlspecialchars($results['subcategory']->name) ?>
+        </a>
+    <?php } ?>
         
     </p>
 

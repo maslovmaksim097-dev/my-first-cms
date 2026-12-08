@@ -38,6 +38,18 @@ switch ($action) {
     case 'deleteCategory':
         deleteCategory();
         break;
+    case 'listSubcategories':
+        listSubcategories();
+        break;
+    case 'newSubcategory':
+        newSubcategory();
+        break;
+    case 'editSubcategory':
+        editSubcategory();
+        break;
+    case 'deleteSubcategory':
+        deleteSubcategory();
+        break;
     case 'listUsers':
         listUsers();
         break;
@@ -120,6 +132,21 @@ function newArticle()
         //            print_r($article);
         //            echo "<pre>";
         //            А здесь данные массива $article уже неполные(есть только Число от даты, категория и полный текст статьи)
+
+         if (!Subcategory::belongsToCategory(
+            $article->subcategoryId,
+            $article->categoryId
+        )) {
+            $results['errors'][] =
+                "Ошибка: Выбранная категория не соответствует подкатегории!";
+        }
+
+        if (!empty($results['errors'])) {
+            $results = prepareArticleForm($results);
+            require(CmsConfig::$template_path . "/admin/editArticle.php");
+            return;
+        }
+
         $article->insert();
         header("Location: admin.php?status=changesSaved");
     } elseif (isset($_POST['cancel'])) {
@@ -130,8 +157,9 @@ function newArticle()
 
         // Пользователь еще не получил форму редактирования: выводим форму
         $results['article'] = null;
-        $data = Category::getList();
-        $results['categories'] = $data['results'];
+        $results['errors'] = array();
+
+        $results = prepareArticleForm($results);
         require(CmsConfig::$template_path . "/admin/editArticle.php");
     }
 }
@@ -157,6 +185,24 @@ function editArticle()
         }
 
         $article->storeFormValues($_POST);
+
+        $results['article'] = $article;
+        $results['errors'] = array();
+
+        if (!Subcategory::belongsToCategory(
+            $article->subcategoryId,
+            $article->categoryId
+        )) {
+            $results['errors'][] =
+                "Ошибка: Выбранная категория не соответствует подкатегории!";
+        }
+
+        if (!empty($results['errors'])) {
+            $results = prepareArticleForm($results);
+            require(CmsConfig::$template_path . "/admin/editArticle.php");
+            return;
+        }
+
         $article->update();
         header("Location: admin.php?status=changesSaved");
     } elseif (isset($_POST['cancel'])) {
@@ -167,8 +213,10 @@ function editArticle()
 
         // Пользвоатель еще не получил форму редактирования: выводим форму
         $results['article'] = Article::getById((int)$_GET['articleId']);
-        $data = Category::getList();
-        $results['categories'] = $data['results'];
+        $results['errors'] = array();
+
+        $results = prepareArticleForm($results);
+
         require(CmsConfig::$template_path . "/admin/editArticle.php");
     }
 }
@@ -198,6 +246,13 @@ function listArticles()
     $results['categories'] = array();
     foreach ($data['results'] as $category) {
         $results['categories'][$category->id] = $category;
+    }
+
+    $data = Subcategory::getList();
+    $results['subcategories'] = array();
+
+    foreach ($data['results'] as $subcategory) {
+        $results['subcategories'][$subcategory->id] = $subcategory;
     }
 
     $results['pageTitle'] = "Все статьи";
@@ -237,6 +292,9 @@ function listCategories()
                 . "Delete the articles, or assign them to another category, "
                 . "before deleting this category.";
         }
+        if ($_GET['error'] == "categoryContainsSubcategories") {
+            $results['errorMessage'] = "Error: Category contains subcategories. Delete its subcategories first.";
+        }
     }
 
     if (isset($_GET['status'])) {
@@ -252,29 +310,40 @@ function listCategories()
 }
 
 
-function newCategory()
-{
+function newCategory() {
     $results = array();
-    $results['pageTitle'] = "New Article Category";
-    $results['formAction'] = "newCategory";
 
     if (isset($_POST['saveChanges'])) {
-
-        // User has posted the category edit form: save the new category
         $category = new Category;
         $category->storeFormValues($_POST);
-        $category->insert();
-        header("Location: admin.php?action=listCategories&status=changesSaved");
-    } elseif (isset($_POST['cancel'])) {
 
-        // User has cancelled their edits: return to the category list
-        header("Location: admin.php?action=listCategories");
+        $conn = new PDO(msConfig::$db_dsn,
+            CmsConfig::$db_username,
+            CmsConfig::$db_password);
+
+        $conn->beginTransaction();
+
+        try {
+            $category->insert();
+
+            $subcategory = new Subcategory;
+            $subcategory->name = "Основная";
+            $subcategory->categoryId = $category->id;
+            $subcategory->insert();
+
+            $conn->commit();
+
+            header("Location: admin.php?action=listCategories&status=changesSaved");
+            return;
+        } catch (Exception $e) {
+            $conn->rollBack();
+            throw $e;
+        }
     } else {
-
-        // User has not posted the category edit form yet: display the form
         $results['category'] = new Category;
-        require(CmsConfig::$template_path . "/admin/editCategory.php");
     }
+
+    require("templates/admin/editCategory.php");
 }
 
 
@@ -314,6 +383,15 @@ function deleteCategory()
     if (!$category = Category::getById((int)$_GET['categoryId'])) {
         header("Location: admin.php?action=listCategories&error=categoryNotFound");
         return;
+    }
+
+    $subcategories = Subcategory::getList();
+
+    foreach ($subcategories['results'] as $subcategory) {
+        if ($subcategory->categoryId == $category->id) {
+            header("Location: admin.php?action=listCategories&error=categoryContainsSubcategories");
+            return;
+        }
     }
 
     $articles = Article::getList(1000000, $category->id);
@@ -436,4 +514,159 @@ function deleteUser()
 
     $user->delete();
     header("Location: admin.php?action=listUsers&status=userDeleted"); 
+}
+
+
+function prepareArticleForm($results)
+{
+    $data = Category::getList();
+    $results['categories'] = $data['results'];
+
+    $data = Subcategory::getList();
+    $results['subcategories'] = array();
+
+    foreach ($data['results'] as $subcategory) {
+        $results['subcategories'][$subcategory->categoryId][] = $subcategory;
+    }
+
+    return $results;
+}
+
+
+function listSubcategories()
+{
+    $results = array();
+
+    $data = Subcategory::getList();
+    $results['subcategories'] = $data['results'];
+    $results['totalRows'] = $data['totalRows'];
+
+    $data = Category::getList();
+    $results['categories'] = array();
+
+    foreach ($data['results'] as $category) {
+        $results['categories'][$category->id] = $category;
+    }
+
+    $results['pageTitle'] = "Subcategories";
+
+    if (isset($_GET['error']) && $_GET['error'] == "subcategoryContainsArticles") {
+        $results['errorMessage'] = "Подкатегория содержит статьи. Сначала перенесите или удалите их.";
+    }
+
+    if (isset($_GET['status']) && $_GET['status'] == "changesSaved") {
+        $results['statusMessage'] = "Изменения сохранены.";
+    }
+
+    if (isset($_GET['status']) && $_GET['status'] == "subcategoryDeleted") {
+        $results['statusMessage'] = "Подкатегория удалена.";
+    }
+
+    require(CmsConfig::$template_path . "/admin/listSubcategories.php");
+}
+
+
+function newSubcategory()
+{
+    $results = array();
+    $results['pageTitle'] = "New Subcategory";
+    $results['formAction'] = "newSubcategory";
+
+    if (isset($_POST['saveChanges'])) {
+        $subcategory = new Subcategory();
+        $subcategory->storeFormValues($_POST);
+        $subcategory->insert();
+
+        header("Location: admin.php?action=listSubcategories&status=changesSaved");
+    } elseif (isset($_POST['cancel'])) {
+        header("Location: admin.php?action=listSubcategories");
+    } else {
+        $results['subcategory'] = new Subcategory();
+
+        $data = Category::getList();
+        $results['categories'] = $data['results'];
+
+        require(CmsConfig::$template_path . "/admin/editSubcategory.php");
+    }
+}
+
+
+function editSubcategory()
+{
+    $results = array();
+    $results['pageTitle'] = "Edit Subcategory";
+    $results['formAction'] = "editSubcategory";
+
+    if (isset($_POST['saveChanges'])) {
+        if (!$subcategory = Subcategory::getById((int)$_POST['subcategoryId'])) {
+            header("Location: admin.php?action=listSubcategories");
+            return;
+        }
+
+        $subcategory->storeFormValues($_POST);
+        $subcategory->update();
+
+        header("Location: admin.php?action=listSubcategories&status=changesSaved");
+    } elseif (isset($_POST['cancel'])) {
+        header("Location: admin.php?action=listSubcategories");
+    } else {
+        $results['subcategory'] = Subcategory::getById((int)$_GET['subcategoryId']);
+
+        $data = Category::getList();
+        $results['categories'] = $data['results'];
+
+        require(CmsConfig::$template_path . "/admin/editSubcategory.php");
+    }
+}
+
+
+function deleteSubcategory() {
+    $results = array();
+
+    $subcategory = Subcategory::getById((int)$_GET['id']);
+
+    if (!$subcategory) {
+        header("Location: admin.php?action=listSubcategories&error=missingSubcategory");
+        return;
+    }
+
+    // Находим подкатегорию по умолчанию для той же категории.
+    $defaultSubcategory = null;
+    $subcategories = Subcategory::getList();
+
+    foreach ($subcategories['results'] as $item) {
+        if (
+            $item->categoryId == $subcategory->categoryId &&
+            $item->id != $subcategory->id
+        ) {
+            $defaultSubcategory = $item;
+            break;
+        }
+    }
+
+    // Если другой подкатегории в этой категории нет,
+    // удаление невозможно без нарушения связи.
+    if (!$defaultSubcategory) {
+        header("Location: admin.php?action=listSubcategories&error=noDefaultSubcategory");
+        return;
+    }
+
+    // Переносим статьи на подкатегорию по умолчанию.
+    $conn = new PDO(
+            CmsConfig::$db_dsn,
+            CmsConfig::$db_username,
+            CmsConfig::$db_password);
+    $sql = "UPDATE articles
+            SET subcategoryId = :defaultSubcategoryId
+            WHERE subcategoryId = :subcategoryId";
+
+    $st = $conn->prepare($sql);
+    $st->bindValue(":defaultSubcategoryId", $defaultSubcategory->id, PDO::PARAM_INT);
+    $st->bindValue(":subcategoryId", $subcategory->id, PDO::PARAM_INT);
+    $st->execute();
+
+    // Теперь внешний ключ больше не мешает удалению.
+    $subcategory->delete();
+
+    header("Location: admin.php?action=listSubcategories&status=subcategoryDeleted");
 }

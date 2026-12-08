@@ -26,6 +26,11 @@ class Article
     * @var int ID категории статьи
     */
     public $categoryId = null;
+    
+    /**
+    * @var int ID подкатегории статьи
+    */
+    public $subcategoryId = null;
 
     /**
     * @var string Краткое описание статьи
@@ -67,6 +72,10 @@ class Article
 
         if (isset($data['categoryId'])) {
             $this->categoryId = (int) $data['categoryId'];
+        }
+
+        if (isset($data['subcategoryId'])) {
+            $this->subcategoryId = (int) $data['subcategoryId'];
         }
 
         if (isset($data['summary'])) {
@@ -143,18 +152,27 @@ class Article
     public static function getList(
         $numRows = 1000000,
         $categoryId = null,
-        $order = "publicationDate DESC"
+        $order = "publicationDate DESC",
+        $subcategoryId = null
     ) {
         $conn = new PDO(CmsConfig::$db_dsn, CmsConfig::$db_username, CmsConfig::$db_password);
         $fromPart = "FROM articles";
 
-        if($categoryId) {
-            $categoryClause = "WHERE categoryId = :categoryId";                 
-        } elseif(preg_match("/admin.php/", $_SERVER['REQUEST_URI'])) {
-            $categoryClause = '';
-        } else {
-            $categoryClause = 'WHERE active = 1';
+        $conditions = array();
+
+        if ($categoryId !== null) {
+            $conditions[] = "categoryId = :categoryId";
         }
+
+        if ($subcategoryId !== null) {
+            $conditions[] = "subcategoryId = :subcategoryId";
+        }
+
+        if (!$conditions && !preg_match("/admin.php/", $_SERVER['REQUEST_URI'])) {
+            $conditions[] = "active = 1";
+        }
+
+        $categoryClause = $conditions ? "WHERE " . implode(" AND ", $conditions) : "";
 
         $sql = "SELECT *, UNIX_TIMESTAMP(publicationDate)
                 AS publicationDate
@@ -172,6 +190,9 @@ class Article
         if ($categoryId) {
             $st->bindValue(":categoryId", $categoryId, PDO::PARAM_INT);
         }
+        if ($subcategoryId !== null) {
+            $st->bindValue(":subcategoryId", $subcategoryId, PDO::PARAM_INT);
+        }
 
         $st->execute(); // выполняем запрос к базе данных
         $list = array();
@@ -186,6 +207,9 @@ class Article
         $st = $conn->prepare($sql);
         if ($categoryId) {
             $st->bindValue(":categoryId", $categoryId, PDO::PARAM_INT);
+        }
+        if ($subcategoryId !== null) {
+            $st->bindValue(":subcategoryId", $subcategoryId, PDO::PARAM_INT);
         }
         $st->execute(); // выполняем запрос к базе данных
         $totalRows = $st->fetch();
@@ -213,7 +237,7 @@ class Article
 
         // Вставляем статью
         $conn = new PDO(CmsConfig::$db_dsn, CmsConfig::$db_username, CmsConfig::$db_password);
-        $sql = "INSERT INTO articles ( publicationDate, categoryId, title, summary, content, active ) VALUES ( FROM_UNIXTIME(:publicationDate), :categoryId, :title, :summary, :content, :active)";
+        $sql = "INSERT INTO articles ( publicationDate, categoryId, title, summary, content, active, subcategoryId ) VALUES ( FROM_UNIXTIME(:publicationDate), :categoryId, :title, :summary, :content, :active, :subcategoryId)";
         $st = $conn->prepare($sql);
         $st->bindValue(":publicationDate", $this->publicationDate, PDO::PARAM_INT);
         $st->bindValue(":categoryId", $this->categoryId, PDO::PARAM_INT);
@@ -221,6 +245,7 @@ class Article
         $st->bindValue(":summary", $this->summary, PDO::PARAM_STR);
         $st->bindValue(":content", $this->content, PDO::PARAM_STR);
         $st->bindValue(":active", $this->activeArticle, PDO::PARAM_INT);
+        $st->bindValue(":subcategoryId", $this->subcategoryId, PDO::PARAM_INT);
         $st->execute();
         $this->id = $conn->lastInsertId();
         $conn = null;
@@ -242,7 +267,7 @@ class Article
 
         // Обновляем статью
         $conn = new PDO(CmsConfig::$db_dsn, CmsConfig::$db_username, CmsConfig::$db_password);
-        $sql = "UPDATE articles SET publicationDate=FROM_UNIXTIME(:publicationDate), categoryId=:categoryId, title=:title, summary=:summary, content=:content, active=:active WHERE id = :id";
+        $sql = "UPDATE articles SET publicationDate=FROM_UNIXTIME(:publicationDate), categoryId=:categoryId, title=:title, summary=:summary, content=:content, active=:active, subcategoryId = :subcategoryId WHERE id = :id";
 
         $st = $conn->prepare($sql);
         $st->bindValue(":publicationDate", $this->publicationDate, PDO::PARAM_INT);
@@ -252,6 +277,7 @@ class Article
         $st->bindValue(":content", $this->content, PDO::PARAM_STR);
         $st->bindValue(":id", $this->id, PDO::PARAM_INT);
         $st->bindValue(":active", $this->activeArticle, PDO::PARAM_INT);
+        $st->bindValue(":subcategoryId", $this->subcategoryId, PDO::PARAM_INT);
         $st->execute();
         $conn = null;
     }

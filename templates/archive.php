@@ -3,7 +3,10 @@
 	  
     <h1><?php echo htmlspecialchars( $results['pageHeading'] ) ?></h1>
     
-    <?php if ( $results['category'] ) { ?>
+    <?php if (
+        $results['category'] &&
+        empty($results['subcategory'])) 
+    { ?>
     <h3 class="categoryDescription"><?php echo htmlspecialchars( $results['category']->description ) ?></h3>
     <?php } ?>
 
@@ -26,8 +29,20 @@
                         <a href=".?action=archive&amp;categoryId=<?php echo $article->categoryId?>">
                             <?php echo htmlspecialchars( $results['categories'][$article->categoryId]->name ) ?>
                         </a>
+                    </span>      
+                    <?php } ?>        
+                    <?php if ($article->subcategoryId) { ?>
+                    <span class="category">
+                        /
+                        <a href=".?action=subcategoryArchive&amp;subcategoryId=<?php echo $article->subcategoryId ?>">
+                            <?php
+                            echo htmlspecialchars(
+                                Subcategory::getById($article->subcategoryId)->name
+                            );
+                            ?>
+                        </a>
                     </span>
-                    <?php } ?>          
+                    <?php } ?>  
                 </h2>
               <p class="summary"><?php echo htmlspecialchars( $article->summary )?></p>
             </li>

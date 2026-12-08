@@ -5,6 +5,15 @@
             print_r($results);
             print_r($data);
         echo "<pre>"; ?> Данные о массиве $results и типе формы передаются корректно-->
+
+<?php if (!empty($results['errors'])) { ?>
+    <?php foreach ($results['errors'] as $error) { ?>
+        <div class="errorMessage">
+            <?php echo htmlspecialchars($error) ?>
+        </div>
+    <?php } ?>
+<?php } ?>
+
 <?php $article = $results['article']; ?>
         <h1><?php echo $results['pageTitle']?></h1>
 
@@ -41,6 +50,40 @@
                 <?php foreach ( $results['categories'] as $category ) { ?>
                   <option value="<?php echo $category->id?>"<?php echo (($article && $category->id == $article->categoryId ) ? " selected" : "")?>><?php echo htmlspecialchars( $category->name )?></option>
                 <?php } ?>
+                </select>
+              </li>
+
+              <li>
+                <label for="subcategoryId">Article Subcategory</label>
+
+                <select name="subcategoryId" id="subcategoryId" required>
+                    <option value="">Не выбрано</option>
+
+                    <?php foreach ($results['categories'] as $category) { ?>
+
+                        <?php if (!empty($results['subcategories'][$category->id])) { ?>
+
+                            <optgroup label="<?php echo htmlspecialchars($category->name) ?>">
+
+                                <?php foreach ($results['subcategories'][$category->id] as $subcategory) { ?>
+
+                                    <option
+                                        value="<?php echo $subcategory->id ?>"
+                                        <?php echo (
+                                            $article &&
+                                            $article->subcategoryId == $subcategory->id
+                                        ) ? "selected" : "" ?>
+                                    >
+                                        <?php echo htmlspecialchars($subcategory->name) ?>
+                                    </option>
+
+                                <?php } ?>
+
+                            </optgroup>
+
+                        <?php } ?>
+
+                    <?php } ?>
                 </select>
               </li>
 

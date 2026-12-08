@@ -20,6 +20,16 @@
                             <?php echo htmlspecialchars($results['categories'][$article->categoryId]->name )?>
                         </a>
                     </span>
+                    <span class="category">
+                        /
+                        <a href=".?action=subcategoryArchive&amp;subcategoryId=<?php echo $article->subcategoryId ?>">
+                            <?php
+                            echo htmlspecialchars(
+                                Subcategory::getById($article->subcategoryId)->name
+                            );
+                            ?>
+                        </a>
+                    </span>
                 <?php } 
                 else { ?>
                     <span class="category">

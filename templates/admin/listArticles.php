@@ -18,6 +18,7 @@
               <th>Publication Date</th>
               <th>Article</th>
               <th>Category</th>
+              <th>Subcategory</th>
               <th>Active</th>
             </tr>
 
@@ -44,6 +45,26 @@
                 echo "Без категории";
                 }?>
               </td>
+
+              <td>
+                <?php
+                if (isset($results['subcategories'][$article->subcategoryId])) {
+                    echo htmlspecialchars(
+                        $results['subcategories'][$article->subcategoryId]->name
+                    );
+                }
+                ?>
+              </td>
+              <td>
+                  <?php
+                    if($article->activeArticle) {
+                      echo 'Active';
+                    } else {
+                      echo 'Not active';
+                    }
+                  ?>
+              </td>
+
             </tr>
 
     <?php } ?>

@@ -33,6 +33,7 @@ try {
     require(CmsConfig::$class_path . "/Article.php");
     require(CmsConfig::$class_path . "/Category.php");
     require(CmsConfig::$class_path . "/User.php");
+    require(CmsConfig::$class_path . "/SubCategory.php");
     // подключаем новые функции - проверки паролей и отладки
     require("functions.php");
 
