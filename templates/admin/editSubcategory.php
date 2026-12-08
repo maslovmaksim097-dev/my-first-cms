@@ -18,7 +18,7 @@
                 id="name"
                 required
                 maxlength="255"
-                value="<?php echo htmlspecialchars($results['subcategory']->name) ?>"
+                value="<?php echo htmlspecialchars($results['subcategory']->name ?? '') ?>"
             >
         </li>
 

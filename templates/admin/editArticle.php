@@ -96,7 +96,7 @@
                   <label for="checkActivity">Active</label>
                   <input type="checkbox" name="active" value="1" id="checkboxActivity"
                   <?php
-                        if($results['article']->activeArticle == 1) {
+                        if($results['article']?->activeArticle == 1) {
                             echo 'checked = "checked"';
                         }
                   ?>

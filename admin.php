@@ -312,16 +312,14 @@ function listCategories()
 
 function newCategory() {
     $results = array();
+    $results['pageTitle'] = "New Category";
+    $results['formAction'] = "newCategory";
+    $results['category'] = new Category;
 
     if (isset($_POST['saveChanges'])) {
         $category = new Category;
         $category->storeFormValues($_POST);
 
-        $conn = new PDO(msConfig::$db_dsn,
-            CmsConfig::$db_username,
-            CmsConfig::$db_password);
-
-        $conn->beginTransaction();
 
         try {
             $category->insert();
@@ -331,19 +329,19 @@ function newCategory() {
             $subcategory->categoryId = $category->id;
             $subcategory->insert();
 
-            $conn->commit();
-
             header("Location: admin.php?action=listCategories&status=changesSaved");
-            return;
         } catch (Exception $e) {
-            $conn->rollBack();
-            throw $e;
-        }
-    } else {
-        $results['category'] = new Category;
-    }
 
-    require("templates/admin/editCategory.php");
+            error_log($e->getMessage());
+
+            $results['errorMessage'] = "Не удалось создать категорию или подкатегорию";
+            $results['category'] = $category;
+        }
+    } elseif (isset($_POST['cancel'])) {
+        header("Location: admin.php?action=listCategories");
+    } else {
+        require(CmsConfig::$template_path . "/admin/editCategory.php");
+    }
 }
 
 
